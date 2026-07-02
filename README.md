@@ -1,6 +1,17 @@
-# Hermes
+# Hermes Companion
 
-Open source mobile companion for Hermes Agent, with a self-hosted panel running on the personal VPS.
+Open source mobile companion for [Hermes Agent](https://github.com/NousResearch/hermes-agent),
+with a self-hosted panel running on the personal VPS.
+
+## Credits
+
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) is created and maintained by
+[Nous Research](https://nousresearch.com), licensed under MIT. This repository (Hermes
+Companion — the mobile app, connector and self-hosted panel deploy) is an independent
+project by Play Hard Studio, **not officially affiliated with Nous Research**. It only
+connects to an already-running Hermes Agent instance; it does not bundle, fork, or
+redistribute Nous Research's code (the `deploy/agent` Dockerfile clones their upstream
+repo at build time and keeps their original LICENSE inside the resulting image).
 
 ## Targets
 
