@@ -24,6 +24,7 @@ type SymbolName = ComponentProps<typeof SymbolView>['name'];
 
 const nativeModules = [
   { label: 'Chat', detail: 'Converse com o agente', icon: 'message', route: '/chat' },
+  { label: 'Tarefas', detail: 'Automações agendadas', icon: 'clock', route: '/jobs' },
   { label: 'Drive', detail: 'Arquivos (em breve)', icon: 'folder', route: '/files' },
   { label: 'Projeto', detail: 'Modelos, skills e logs', icon: 'cpu', route: '/explore' },
 ] satisfies { label: string; detail: string; icon: SymbolName; route: string }[];

@@ -39,6 +39,15 @@ export default function AppTabs() {
         />
       </NativeTabs.Trigger>
 
+      <NativeTabs.Trigger name="jobs">
+        <NativeTabs.Trigger.Label>Tarefas</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'clock', selected: 'clock.fill' }}
+          src={require('@/assets/images/tabIcons/explore.png')} // fallback icon
+          renderingMode="template"
+        />
+      </NativeTabs.Trigger>
+
       <NativeTabs.Trigger name="explore">
         <NativeTabs.Trigger.Label>Projeto</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

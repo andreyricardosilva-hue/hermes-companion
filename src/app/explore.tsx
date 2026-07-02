@@ -28,12 +28,61 @@ function extractNames(data: any): string[] {
     .filter((x: any): x is string => typeof x === 'string' && x.length > 0);
 }
 
+interface SkillInfo {
+  name: string;
+  description?: string;
+  category?: string;
+}
+
+/** Como extractNames, mas preserva description/category (GET /v1/skills). */
+function extractSkills(data: any): SkillInfo[] {
+  const arr = Array.isArray(data) ? data : data?.data || [];
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .map((x: any): SkillInfo | null => {
+      if (typeof x === 'string') return { name: x };
+      const name = x?.id || x?.name || x?.slug;
+      if (typeof name !== 'string' || !name) return null;
+      return { name, description: x?.description, category: x?.category };
+    })
+    .filter((x: SkillInfo | null): x is SkillInfo => x !== null);
+}
+
+interface ToolsetInfo {
+  name: string;
+  label?: string;
+  description?: string;
+  enabled: boolean;
+  configured?: boolean;
+  tools: string[];
+}
+
+/** GET /v1/toolsets — somente leitura (a API não expõe toggle de ativação). */
+function extractToolsets(data: any): ToolsetInfo[] {
+  const arr = Array.isArray(data?.data) ? data.data : [];
+  return arr
+    .map((x: any): ToolsetInfo | null => {
+      const name = x?.name;
+      if (typeof name !== 'string' || !name) return null;
+      return {
+        name,
+        label: x?.label,
+        description: x?.description,
+        enabled: !!x?.enabled,
+        configured: x?.configured,
+        tools: Array.isArray(x?.tools) ? x.tools.filter((t: any) => typeof t === 'string') : [],
+      };
+    })
+    .filter((x: ToolsetInfo | null): x is ToolsetInfo => x !== null);
+}
+
 export default function ProjectScreen() {
   const theme = useTheme();
   const hermes = useHermesClient();
 
   const [models, setModels] = React.useState<string[]>([]);
-  const [skills, setSkills] = React.useState<string[]>([]);
+  const [skills, setSkills] = React.useState<SkillInfo[]>([]);
+  const [toolsets, setToolsets] = React.useState<ToolsetInfo[]>([]);
   const [loading, setLoading] = React.useState(false);
 
   const connected = hermes.connectionStatus === 'connected';
@@ -46,12 +95,14 @@ export default function ProjectScreen() {
   async function loadSystem() {
     setLoading(true);
     try {
-      const [m, s] = await Promise.allSettled([
+      const [m, s, t] = await Promise.allSettled([
         hermes.request('GET', '/v1/models'),
         hermes.request('GET', '/v1/skills'),
+        hermes.request('GET', '/v1/toolsets'),
       ]);
       if (m.status === 'fulfilled') setModels(extractNames(m.value));
-      if (s.status === 'fulfilled') setSkills(extractNames(s.value));
+      if (s.status === 'fulfilled') setSkills(extractSkills(s.value));
+      if (t.status === 'fulfilled') setToolsets(extractToolsets(t.value));
     } catch (e) {
       console.error('Error loading system info', e);
     } finally {
@@ -106,21 +157,82 @@ export default function ProjectScreen() {
                   <ThemedText type="smallBold" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
                     Skills {skills.length > 0 ? `(${skills.length})` : ''}
                   </ThemedText>
-                  <View style={styles.chips}>
-                    {skills.length > 0 ? (
-                      skills.slice(0, 24).map((s) => (
-                        <View key={s} style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
-                          <ThemedText type="small">{s}</ThemedText>
+                  {skills.length > 0 ? (
+                    <View style={styles.list}>
+                      {skills.slice(0, 30).map((s) => (
+                        <View key={s.name} style={[styles.skillRow, { borderColor: theme.border }]}>
+                          <View style={{ flex: 1 }}>
+                            <ThemedText type="smallBold">{s.name}</ThemedText>
+                            {!!s.description && (
+                              <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                                {s.description}
+                              </ThemedText>
+                            )}
+                          </View>
+                          {!!s.category && (
+                            <View style={[styles.badge, { borderColor: theme.border }]}>
+                              <ThemedText type="small" themeColor="textSecondary">{s.category}</ThemedText>
+                            </View>
+                          )}
                         </View>
-                      ))
-                    ) : (
-                      <ThemedText type="small" themeColor="textSecondary">
-                        Nenhuma skill reportada.
-                      </ThemedText>
-                    )}
-                  </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Nenhuma skill reportada.
+                    </ThemedText>
+                  )}
                 </>
               )}
+            </ThemedView>
+          )}
+
+          {/* Tools/toolsets — somente leitura (a API do Hermes Agent hoje não
+              expõe habilitar/desabilitar via HTTP, só listar o que já está
+              configurado no servidor). */}
+          {connected && !loading && (
+            <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.border }]}>
+              <ThemedText type="subtitle" style={styles.cardTitle}>
+                Tools
+              </ThemedText>
+              {toolsets.length > 0 ? (
+                <View style={styles.list}>
+                  {toolsets.map((ts) => (
+                    <View key={ts.name} style={[styles.skillRow, { borderColor: theme.border }]}>
+                      <View style={{ flex: 1 }}>
+                        <ThemedText type="smallBold">{ts.label || ts.name}</ThemedText>
+                        {!!ts.description && (
+                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                            {ts.description}
+                          </ThemedText>
+                        )}
+                        {ts.tools.length > 0 && (
+                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ marginTop: 2 }}>
+                            {ts.tools.join(' · ')}
+                          </ThemedText>
+                        )}
+                      </View>
+                      <View
+                        style={[
+                          styles.badge,
+                          { borderColor: ts.enabled ? theme.success : theme.border },
+                        ]}>
+                        <ThemedText type="small" style={{ color: ts.enabled ? theme.success : theme.textSecondary }}>
+                          {ts.enabled ? 'Ativo' : 'Inativo'}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Nenhum toolset reportado.
+                </ThemedText>
+              )}
+              <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
+                Ativar ou desativar toolsets ainda é feito no servidor (hermes tools) — o app mostra o
+                estado atual.
+              </ThemedText>
             </ThemedView>
           )}
 
@@ -237,6 +349,14 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: Spacing.two,
+  },
+  skillRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: 8,
+    borderWidth: 1,
   },
   listItem: {
     flexDirection: 'row',
