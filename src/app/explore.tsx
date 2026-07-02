@@ -1,180 +1,274 @@
-import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExternalLink } from '@/components/external-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useHermesClient } from '@/hooks/use-hermes-client';
 import { useTheme } from '@/hooks/use-theme';
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
-  const theme = useTheme();
+const roadmap = [
+  'Conectar em qualquer Hermes escaneando o QR do instalador — sem login.',
+  'Conversar com streaming, gerenciar sessoes, modelos e skills.',
+  'Navegador de arquivos e logs ao vivo (v1.1).',
+  'Codigo aberto para auditoria, forks e contribuicoes.',
+];
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
+/** Normaliza payloads variados (OpenAI list, {skills:[]}, array) em nomes. */
+function extractNames(data: any): string[] {
+  const arr = Array.isArray(data)
+    ? data
+    : data?.data || data?.models || data?.skills || data?.toolsets || [];
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .map((x: any) => (typeof x === 'string' ? x : x?.id || x?.name || x?.slug))
+    .filter((x: any): x is string => typeof x === 'string' && x.length > 0);
+}
+
+export default function ProjectScreen() {
+  const theme = useTheme();
+  const hermes = useHermesClient();
+
+  const [models, setModels] = React.useState<string[]>([]);
+  const [skills, setSkills] = React.useState<string[]>([]);
+  const [loading, setLoading] = React.useState(false);
+
+  const connected = hermes.connectionStatus === 'connected';
+
+  React.useEffect(() => {
+    if (connected) loadSystem();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected, hermes.activeProfile]);
+
+  async function loadSystem() {
+    setLoading(true);
+    try {
+      const [m, s] = await Promise.allSettled([
+        hermes.request('GET', '/v1/models'),
+        hermes.request('GET', '/v1/skills'),
+      ]);
+      if (m.status === 'fulfilled') setModels(extractNames(m.value));
+      if (s.status === 'fulfilled') setSkills(extractNames(s.value));
+    } catch (e) {
+      console.error('Error loading system info', e);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <ThemedView style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.header}>
+            <ThemedText type="title" style={styles.title}>
+              Hermes para a comunidade.
+            </ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.description}>
+              Companion open source do Hermes Agent. Conecte ao seu proprio Hermes, onde quer que ele
+              esteja, e gerencie tudo direto do celular.
+            </ThemedText>
+          </View>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
+          {/* Sistema ao vivo (quando conectado) */}
+          {connected && (
+            <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.border }]}>
+              <ThemedText type="subtitle" style={styles.cardTitle}>
+                Sistema
+              </ThemedText>
+
+              {loading ? (
+                <ActivityIndicator color={theme.accent} />
+              ) : (
+                <>
+                  <ThemedText type="smallBold" themeColor="textSecondary">
+                    Modelos {models.length > 0 ? `(${models.length})` : ''}
+                  </ThemedText>
+                  <View style={styles.chips}>
+                    {models.length > 0 ? (
+                      models.slice(0, 24).map((m) => (
+                        <View key={m} style={[styles.chip, { backgroundColor: theme.accentSoft }]}>
+                          <ThemedText type="small" themeColor="accent">
+                            {m}
+                          </ThemedText>
+                        </View>
+                      ))
+                    ) : (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Nenhum modelo reportado.
+                      </ThemedText>
+                    )}
+                  </View>
+
+                  <ThemedText type="smallBold" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
+                    Skills {skills.length > 0 ? `(${skills.length})` : ''}
+                  </ThemedText>
+                  <View style={styles.chips}>
+                    {skills.length > 0 ? (
+                      skills.slice(0, 24).map((s) => (
+                        <View key={s} style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
+                          <ThemedText type="small">{s}</ThemedText>
+                        </View>
+                      ))
+                    ) : (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Nenhuma skill reportada.
+                      </ThemedText>
+                    )}
+                  </View>
+                </>
+              )}
+            </ThemedView>
+          )}
+
+          {/* Logs ao vivo — v1.1 */}
+          <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.border }]}>
+            <View style={styles.rowBetween}>
+              <ThemedText type="subtitle" style={styles.cardTitle}>
+                Logs ao vivo
+              </ThemedText>
+              <View style={[styles.badge, { borderColor: theme.border }]}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  v1.1
+                </ThemedText>
+              </View>
+            </View>
+            <ThemedText type="small" themeColor="textSecondary">
+              Logs e estatisticas em tempo real chegam numa proxima versao (dependem do dashboard do
+              Hermes).
+            </ThemedText>
+          </ThemedView>
+
+          {/* Roadmap / open source */}
+          <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.border }]}>
+            <ThemedText type="subtitle" style={styles.cardTitle}>
+              Roadmap
+            </ThemedText>
+            <View style={styles.list}>
+              {roadmap.map((item, index) => (
+                <View key={item} style={styles.listItem}>
+                  <View style={[styles.index, { backgroundColor: theme.accentSoft }]}>
+                    <ThemedText type="smallBold" themeColor="accent">
+                      {index + 1}
+                    </ThemedText>
+                  </View>
+                  <ThemedText style={styles.listText}>{item}</ThemedText>
+                </View>
+              ))}
+            </View>
+          </ThemedView>
+
+          <ExternalLink href="https://github.com/NousResearch/hermes-agent" asChild>
+            <Pressable style={({ pressed }) => [styles.linkPress, pressed && styles.pressed]}>
+              <ThemedView style={[styles.githubButton, { backgroundColor: theme.accent }]}>
+                <SymbolView name="arrow.up.right.square" tintColor="#FFFFFF" size={18} />
+                <ThemedText type="smallBold" style={styles.githubText}>
+                  Abrir Hermes Agent
+                </ThemedText>
               </ThemedView>
             </Pressable>
           </ExternalLink>
-        </ThemedView>
-
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
-          </Collapsible>
-
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
-    </ScrollView>
+        </ScrollView>
+      </SafeAreaView>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
+  container: {
     flex: 1,
   },
-  contentContainer: {
+  safeArea: {
+    flex: 1,
+  },
+  content: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.four,
+    paddingBottom: BottomTabInset + Spacing.five,
+    gap: Spacing.four,
+  },
+  header: {
+    gap: Spacing.three,
+  },
+  title: {
+    maxWidth: 760,
+  },
+  description: {
+    fontSize: 18,
+    lineHeight: 28,
+    maxWidth: 760,
+  },
+  card: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  cardTitle: {
+    fontSize: 26,
+    lineHeight: 32,
+  },
+  rowBetween: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  badge: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 2,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.one,
+  },
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 4,
+  },
+  list: {
+    gap: Spacing.two,
+  },
+  listItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
+  index: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
+  listText: {
+    flex: 1,
+    lineHeight: 24,
   },
-  titleContainer: {
-    gap: Spacing.three,
+  linkPress: {
+    alignSelf: 'stretch',
+  },
+  githubButton: {
+    minHeight: 56,
+    borderRadius: 8,
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: Spacing.two,
   },
-  centerText: {
-    textAlign: 'center',
+  githubText: {
+    color: '#FFFFFF',
   },
   pressed: {
-    opacity: 0.7,
-  },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
-  },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-  },
-  collapsibleContent: {
-    alignItems: 'center',
-  },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
-  },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
+    opacity: 0.72,
   },
 });

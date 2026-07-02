@@ -31,7 +31,14 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+deploy/**/.env
+deploy/**/.htpasswd
+deploy/**/.panel-password
+
+# build artifacts (xcarchive/ipa locais — não são código-fonte)
+/build
 
 # typescript
 *.tsbuildinfo

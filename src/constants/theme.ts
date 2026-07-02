@@ -9,18 +9,32 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#21170B',
+    background: '#FFF7EA',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#FFF0D0',
+    textSecondary: '#6F5A3C',
+    accent: '#C77900',
+    accentSoft: '#FFE7B5',
+    success: '#168B4B',
+    successSoft: '#DFF7E9',
+    warning: '#A35708',
+    warningSoft: '#FFF0D6',
+    border: '#EAD9B8',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#FFFFFF',
+    background: '#170D02',
+    backgroundElement: '#24170A',
+    backgroundSelected: '#33220D',
+    textSecondary: '#F0C783',
+    accent: '#FFAC02',
+    accentSoft: '#3A2608',
+    success: '#4ADE80',
+    successSoft: '#12331F',
+    warning: '#FFBD38',
+    warningSoft: '#3A2A13',
+    border: '#5A3C14',
   },
 } as const;
 
@@ -62,4 +76,4 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+export const MaxContentWidth = 980;

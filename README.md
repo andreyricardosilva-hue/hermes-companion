@@ -1,56 +1,46 @@
-# Welcome to your Expo app 👋
+# Hermes
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Open source mobile companion for Hermes Agent, with a self-hosted panel running on the personal VPS.
 
-## Get started
+## Targets
 
-1. Install dependencies
+- Mobile app: Expo, iOS, Android and web.
+- Public panel (personal instance, admin only): `https://hermes.playhard.app.br`
+- Dashboard/API internal service: `hermes-dashboard:9119`, proxied behind Basic Auth.
 
-   ```bash
-   npm install
-   ```
+The app itself is P2P by design: it talks directly to whichever Hermes Agent
+the user pairs with (own VPS, home server, laptop) through the connector's
+outbound tunnel — never through PlayHard infrastructure. There is no shared
+"agent gateway"; keeping our own infra footprint at zero (or as close to it
+as possible) is intentional, not a gap to fill in.
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Local app
 
 ```bash
-npm run reset-project
+npm install
+npm run ios
+npm run android
+npm run web
+npm run lint
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+The app starts with configurable URLs so community users can connect to their own Hermes Agent instances instead of being locked to PlayHard infrastructure.
 
-### Other setup steps
+## Agent deploy
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+The deploy lives in `deploy/agent`.
 
-## Learn more
+```bash
+cd deploy/agent
+cp .env.example .env
+docker compose up -d --build
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+The production VPS keeps the real `.env`, `.htpasswd` and panel password outside Git.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Security notes
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- The dashboard is dangerous to expose directly because it can surface local agent state and secrets.
+- The public panel hostname must go through the `panel-proxy` Basic Auth service.
+- Agent and dashboard tokens are generated into the VPS `.env`, not committed.
+- The migrated Hermes volume contains user configuration, sessions and auth state; handle it as sensitive data.
