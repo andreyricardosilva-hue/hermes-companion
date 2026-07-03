@@ -4,9 +4,14 @@
 // mostra um QR contendo este deep link. O app escaneia (ou o SO abre via deep
 // link) e extrai {baseUrl, key}. Sem login, sem servidor nosso: a chave É a auth.
 //
-// Formato: hermes-agent://pair?v=1&u=<urlenc(baseUrl)>&k=<urlenc(key)>&d=<urlenc(dashUrl)?>&fp=<sha256?>&n=<urlenc(name)?>
+// Formato: hermes-agent://pair?v=1&u=<urlenc(baseUrl)>&k=<urlenc(key)>&d=<urlenc(dashUrl)?>&dk=<urlenc(dashToken)?>&fp=<sha256?>&n=<urlenc(name)?>
 // Usa percent-encoding (sempre disponível em RN e Node) em vez de base64 — sem
 // dependência de btoa/atob.
+//
+// d/dk (dashboard) habilitam a aba Arquivos: origem do dashboard do Hermes
+// (:9119) + o HERMES_DASHBOARD_SESSION_TOKEN gerado pelo instalador pra essa
+// sessão. Campos opcionais — QR de instalador antigo (sem d/dk) segue parenado
+// normalmente, só a aba Arquivos fica indisponível.
 
 export const PAIR_SCHEME = 'hermes-agent';
 export const PAIR_HOST = 'pair';
@@ -16,8 +21,10 @@ export interface PairPayload {
   baseUrl: string;
   /** API_SERVER_KEY (segredo). */
   key: string;
-  /** Origem opcional do dashboard (:9119) pra files/logs — v1.1. */
+  /** Origem opcional do dashboard (:9119) pra Arquivos. */
   dashUrl?: string;
+  /** HERMES_DASHBOARD_SESSION_TOKEN (segredo) — exigido em toda rota /api/* do dashboard. */
+  dashToken?: string;
   /** Fingerprint do cert pra pinning (fase 2 / M6). */
   fingerprint?: string;
   /** Nome sugerido pro perfil. */
@@ -32,6 +39,7 @@ export function encodePairLink(p: PairPayload): string {
     `k=${encodeURIComponent(p.key)}`,
   ];
   if (p.dashUrl) parts.push(`d=${encodeURIComponent(p.dashUrl)}`);
+  if (p.dashToken) parts.push(`dk=${encodeURIComponent(p.dashToken)}`);
   if (p.fingerprint) parts.push(`fp=${encodeURIComponent(p.fingerprint)}`);
   if (p.name) parts.push(`n=${encodeURIComponent(p.name)}`);
   return `${PAIR_SCHEME}://${PAIR_HOST}?${parts.join('&')}`;
@@ -59,6 +67,7 @@ export function decodePairLink(input: string): PairPayload | null {
         baseUrl: String(baseUrl),
         key: String(key),
         dashUrl: obj.dashUrl ?? obj.d,
+        dashToken: obj.dashToken ?? obj.dk,
         fingerprint: obj.fingerprint ?? obj.fp,
         name: obj.name ?? obj.n,
       };
@@ -89,6 +98,7 @@ export function decodePairLink(input: string): PairPayload | null {
     baseUrl: map.u,
     key: map.k,
     dashUrl: map.d || undefined,
+    dashToken: map.dk || undefined,
     fingerprint: map.fp || undefined,
     name: map.n || undefined,
   };

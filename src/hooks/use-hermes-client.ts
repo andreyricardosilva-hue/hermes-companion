@@ -16,6 +16,10 @@ export interface HermesProfile {
   baseUrl: string;
   /** Chave no SecureStore que guarda a API_SERVER_KEY. */
   tokenKey: string;
+  /** Origem opcional do túnel → dashboard (:9119), habilita a aba Arquivos. */
+  dashboardUrl?: string;
+  /** Chave no SecureStore que guarda o HERMES_DASHBOARD_SESSION_TOKEN (se dashboardUrl estiver presente). */
+  dashboardTokenKey?: string;
   /** Fingerprint do cert pra pinning (fase 2 / M6). */
   fingerprint?: string;
 }
@@ -376,12 +380,22 @@ async function persistProfiles() {
   await AsyncStorage.setItem(PROFILES_KEY, JSON.stringify(gProfiles));
 }
 
-async function saveProfile(profile: Omit<HermesProfile, 'tokenKey'>, token: string) {
+async function saveProfile(
+  profile: Omit<HermesProfile, 'tokenKey' | 'dashboardTokenKey'>,
+  token: string,
+  dashboardToken?: string,
+) {
   await ensureLoaded();
   const tokenKey = `token_${profile.id}`;
   if (token) await SecureStore.setItemAsync(tokenKey, token);
 
-  const full: HermesProfile = { ...profile, tokenKey };
+  let dashboardTokenKey: string | undefined;
+  if (profile.dashboardUrl && dashboardToken) {
+    dashboardTokenKey = `dashtoken_${profile.id}`;
+    await SecureStore.setItemAsync(dashboardTokenKey, dashboardToken);
+  }
+
+  const full: HermesProfile = { ...profile, tokenKey, ...(dashboardTokenKey ? { dashboardTokenKey } : {}) };
   gProfiles = gProfiles.filter((p) => p.id !== profile.id).concat(full);
   gActiveId = full.id;
   await persistProfiles();
@@ -399,16 +413,20 @@ export async function pairProfile(payload: {
   key: string;
   name?: string;
   fingerprint?: string;
+  dashUrl?: string;
+  dashToken?: string;
 }): Promise<void> {
   await ensureLoaded();
   const baseUrl = payload.baseUrl.replace(/\/+$/, '');
-  const profile: Omit<HermesProfile, 'tokenKey'> = {
+  const dashboardUrl = payload.dashUrl?.replace(/\/+$/, '');
+  const profile: Omit<HermesProfile, 'tokenKey' | 'dashboardTokenKey'> = {
     id: newProfileId(),
     name: payload.name?.trim() || baseUrl.replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
     baseUrl,
     ...(payload.fingerprint ? { fingerprint: payload.fingerprint } : {}),
+    ...(dashboardUrl ? { dashboardUrl } : {}),
   };
-  await saveProfile(profile, payload.key);
+  await saveProfile(profile, payload.key, payload.dashToken);
 }
 
 async function selectProfile(id: string) {
@@ -428,6 +446,7 @@ async function removeProfile(id: string) {
   if (p) {
     try {
       await SecureStore.deleteItemAsync(p.tokenKey);
+      if (p.dashboardTokenKey) await SecureStore.deleteItemAsync(p.dashboardTokenKey);
     } catch {
       /* ignora */
     }
